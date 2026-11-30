@@ -1,3 +1,4 @@
+import { useAssinatura } from "../hooks/use-queries";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { PagamentoPendentePlano } from "../components/PagamentoPendentePlano";
@@ -13,6 +14,8 @@ export function MeuPlano() {
   const [tab, setTab] = useState("assinatura");
   const empresaId = useEmpresaAtivaId();
   const usuario = useUsuario();
+  const assinatura = useAssinatura();
+  const expired = assinatura.data?.situacao === "TESTE_EXPIRADO";
   if (!pode(usuario, "configuracoes.gerenciar"))
     return (
       <Apoio>
@@ -32,11 +35,11 @@ export function MeuPlano() {
         onChange={setTab}
         opcoes={[
           { valor: "assinatura", rotulo: "Assinatura" },
-          { valor: "consumo", rotulo: "Consumo" },
+          ...(!expired ? [{ valor: "consumo", rotulo: "Consumo" }] : []),
           { valor: "faturas", rotulo: "Faturas" },
         ]}
       />
-      {tab === "assinatura" ? (
+      {tab === "assinatura" || (expired && tab === "consumo") ? (
         <>
           <PagamentoPendentePlano key={empresaId} empresaId={empresaId} />
           <AssinaturaPlano />

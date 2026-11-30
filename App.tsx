@@ -848,6 +848,13 @@ function Shell({
   const resto = abas.slice(4);
   const abaNoResto = resto.some((item) => item.rota === aba);
 
+  if (empresaAtivaId && perfil !== "DONO" && (assinatura.isPending || assinatura.isError)) {
+    return <SafeAreaView style={estilos.safe}><View style={{ padding: 24, gap: 16 }}><LogoMarca /><Texto>{assinatura.isError ? "Não foi possível verificar seu plano." : "Verificando seu plano…"}</Texto><Botao titulo="Atualizar" onPress={() => void assinatura.refetch()} /><Botao titulo="Sair" onPress={onSair} /></View></SafeAreaView>;
+  }
+  if (perfil !== "DONO" && assinatura.data?.situacao === "TESTE_EXPIRADO") {
+    return <SafeAreaView style={estilos.safe}><View style={{ padding: 24, gap: 12 }}><LogoMarca /><Titulo>Seus 7 dias grátis terminaram</Titulo><Texto>Contrate um plano para liberar novamente suas atividades e seus dados.</Texto><Botao titulo="Sair" onPress={onSair} /></View>{pode({ perfil }, "configuracoes.gerenciar") ? <MeuPlano /> : <Texto>Peça ao administrador para regularizar o pagamento.</Texto>}</SafeAreaView>;
+  }
+
   return (
     <SafeAreaView style={estilos.safe}>
       <View style={estilos.cabecalho}>

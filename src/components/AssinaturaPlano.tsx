@@ -49,7 +49,7 @@ export function AvisoAssinatura() {
         {s.situacao === "EM_TESTE"
           ? `Seu teste grátis termina em ${data(s.testeFimEm)}. Sem cobrança automática.`
           : s.situacao === "TESTE_EXPIRADO"
-            ? "Os 7 dias grátis terminaram. Seus dados estão preservados. Contrate um plano em Meu plano para continuar."
+            ? "Os 7 dias grátis terminaram. Contrate um plano em Meu plano para liberar suas atividades e seus dados."
             : s.situacao === "CARENCIA"
           ? `Regularize até ${data(s.fimCarencia)} para evitar bloqueio.`
           : "Novos lançamentos e cadastros indisponíveis. Peça ao administrador para regularizar em Meu plano."}
