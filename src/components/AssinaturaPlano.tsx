@@ -27,7 +27,8 @@ const data = (value?: string | null) =>
 
 export function AvisoAssinatura() {
   const query = useAssinatura();
-  if (!query.data || query.data.situacao === "ATIVA") return null;
+  const usuario = useUsuario();
+  if (usuario?.perfil === "DONO" || !query.data || query.data.situacao === "ATIVA") return null;
   const s = query.data;
   return (
     <View

@@ -147,6 +147,13 @@ export default function App() {
 
 function FidelizaApp() {
   const { session, hydrated, hydrate, setSession, clear, setEmpresaAtiva } = useSession();
+  const catalogoDono = useTodasEmpresas(session?.usuario.perfil === "DONO");
+  useEffect(() => {
+    if (session?.usuario.perfil === "DONO" && catalogoDono.data &&
+        JSON.stringify(session.empresas) !== JSON.stringify(catalogoDono.data)) {
+      void setSession({ ...session, empresas: catalogoDono.data });
+    }
+  }, [catalogoDono.data, session, setSession]);
   const [fluxoPublico, setFluxoPublico] = useState<FluxoPublico>("login");
   const [aba, setAba] = useState<AbaAtual>("inicio");
   const [campanhaAbertaId, setCampanhaAbertaId] = useState<string | null>(null);
@@ -874,7 +881,7 @@ function Shell({
       </View>
       <AvisoAssinatura />
       <View style={estilos.miolo}>{children}</View>
-      {empresaAtivaId ? <Pressable accessibilityRole="button" accessibilityLabel="Registrar compra" disabled={!assinatura.data?.liberado} style={[estilos.fabCompra, { opacity: assinatura.data?.liberado ? 1 : 0.5 }, { bottom: bordas.bottom + 92 }]} onPress={() => setCompraRapidaAberta(true)}>
+      {empresaAtivaId ? <Pressable accessibilityRole="button" accessibilityLabel="Registrar compra" disabled={perfil !== "DONO" && !assinatura.data?.liberado} style={[estilos.fabCompra, { opacity: perfil === "DONO" || assinatura.data?.liberado ? 1 : 0.5 }, { bottom: bordas.bottom + 92 }]} onPress={() => setCompraRapidaAberta(true)}>
         <Icone nome="cash-outline" tamanho={26} cor={colors.primaryForeground} />
       </Pressable> : null}
       <View style={[estilos.navbar, { bottom: bordas.bottom + spacing.md }]}>

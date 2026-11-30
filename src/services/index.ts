@@ -210,7 +210,14 @@ export interface NovaCampanha {
 }
 
 export function criarCampanha(entrada: NovaCampanha): Promise<c.Campanha> {
-  return api.post<c.Campanha>("/api/campanhas", entrada);
+  return api.post<c.Campanha>("/api/campanhas", {
+    ...entrada,
+    ganhadorPodeRepetir: entrada.ganhadorPodeRepetir ?? false,
+    funcionarioPodePublicar: entrada.funcionarioPodePublicar ?? false,
+    funcionarioPodePausar: entrada.funcionarioPodePausar ?? false,
+    funcionarioPodeEncerrar: entrada.funcionarioPodeEncerrar ?? false,
+    funcionarioPodeSortear: entrada.funcionarioPodeSortear ?? false,
+  });
 }
 
 export function editarCampanha(
