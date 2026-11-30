@@ -99,7 +99,7 @@ export const useSession = create<EstadoSessao>((set, get) => ({
         session: {
           token: persistida.token,
           usuario: persistida.usuario,
-          empresaAtivaId: persistida.empresaAtivaId,
+          empresaAtivaId: persistida.empresaAtivaId ?? "",
           // As empresas voltam parciais; a consulta de empresas completa depois.
           empresas: persistida.empresas as Empresa[],
         },
@@ -113,8 +113,9 @@ export const useSession = create<EstadoSessao>((set, get) => ({
   },
 
   setSession: async (sessao) => {
-    await persistir(sessao);
-    set({ session: sessao });
+    const normalizada = { ...sessao, empresaAtivaId: sessao.empresaAtivaId ?? "" };
+    await persistir(normalizada);
+    set({ session: normalizada });
   },
 
   setEmpresaAtiva: async (empresaId) => {
@@ -140,6 +141,7 @@ export const useSession = create<EstadoSessao>((set, get) => ({
           : [...atual.usuario.empresaIds, empresa.id],
       },
       empresas: jaTem ? atual.empresas : [...atual.empresas, empresa],
+      empresaAtivaId: atual.empresaAtivaId || empresa.id,
     };
 
     await persistir(proxima);

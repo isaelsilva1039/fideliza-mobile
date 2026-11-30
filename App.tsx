@@ -158,6 +158,7 @@ function FidelizaApp() {
 
   useEffect(() => {
     if (!session) return;
+    if (session.usuario.perfil === "DONO" && !session.empresaAtivaId) { setAba("empresas"); return; }
     const primeiraAba = abasDoPerfil(session.usuario.perfil)[0]?.rota ?? "inicio";
     setAba((atual) => (atual === "notificacoes" || abasDoPerfil(session.usuario.perfil).some((item) => item.rota === atual) ? atual : primeiraAba));
   }, [session]);
@@ -192,9 +193,11 @@ function FidelizaApp() {
     );
   }
 
-  const abas = abasDoPerfil(session.usuario.perfil);
+  const semEmpresa = session.usuario.perfil === "DONO" && !session.empresaAtivaId;
+  const abas = abasDoPerfil(session.usuario.perfil).filter((item) => !semEmpresa || item.rota === "empresas");
   const empresaAtiva = session.empresas.find((empresa) => empresa.id === session.empresaAtivaId);
   const trocarAba = (proxima: AbaAtual) => {
+    if (semEmpresa && proxima !== "empresas") return;
     setCampanhaAbertaId(null);
     setClienteAbertoId(null);
     setAba(proxima);
@@ -206,7 +209,7 @@ function FidelizaApp() {
       abas={abas}
       usuario={session.usuario.nome}
       perfil={session.usuario.perfil}
-      empresa={empresaAtiva?.nomeFantasia ?? "Empresa"}
+      empresa={empresaAtiva?.nomeFantasia ?? "Gerência da plataforma"}
       empresas={session.empresas}
       empresaAtivaId={session.empresaAtivaId}
       onTrocarEmpresa={(id) => void setEmpresaAtiva(id)}
@@ -221,7 +224,7 @@ function FidelizaApp() {
         }
       }}
     >
-      {aba === "inicio" ? <Inicio perfil={session.usuario.perfil} onAba={trocarAba} /> : null}
+      {aba === "inicio" && !semEmpresa ? <Inicio perfil={session.usuario.perfil} onAba={trocarAba} /> : null}
       {aba === "campanhas" ? (
         clienteAbertoId ? (
           <ClienteDetalhe id={clienteAbertoId} onVoltar={() => setClienteAbertoId(null)} onAbrirCampanha={(id) => { setClienteAbertoId(null); setCampanhaAbertaId(id); setAba("campanhas"); }} />
@@ -853,7 +856,7 @@ function Shell({
           <Apoio numberOfLines={1} style={{ flex: 1 }}>{empresa}</Apoio>
         </View>
         <BotaoTema />
-        <SininhoNotificacoes quantidade={0} onPress={() => onAba("notificacoes")} />
+        {empresaAtivaId ? <SininhoNotificacoes quantidade={0} onPress={() => onAba("notificacoes")} /> : null}
         <BotaoIcone icone="person-circle-outline" rotulo="Abrir perfil" onPress={() => setPerfilAberto(true)} />
       </View>
       <View style={estilos.tituloTela}>
@@ -864,9 +867,9 @@ function Shell({
       </View>
       <AvisoAssinatura />
       <View style={estilos.miolo}>{children}</View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Registrar compra" disabled={!assinatura.data?.liberado} style={[estilos.fabCompra, { opacity: assinatura.data?.liberado ? 1 : 0.5 }, { bottom: bordas.bottom + 92 }]} onPress={() => setCompraRapidaAberta(true)}>
+      {empresaAtivaId ? <Pressable accessibilityRole="button" accessibilityLabel="Registrar compra" disabled={!assinatura.data?.liberado} style={[estilos.fabCompra, { opacity: assinatura.data?.liberado ? 1 : 0.5 }, { bottom: bordas.bottom + 92 }]} onPress={() => setCompraRapidaAberta(true)}>
         <Icone nome="cash-outline" tamanho={26} cor={colors.primaryForeground} />
-      </Pressable>
+      </Pressable> : null}
       <View style={[estilos.navbar, { bottom: bordas.bottom + spacing.md }]}>
         {principais.map((item) => (
           <ItemNavbar key={item.rota} titulo={item.titulo} icone={item.icone} ativo={aba === item.rota} onPress={() => onAba(item.rota)} />
@@ -898,7 +901,7 @@ function Shell({
             </Pressable>
           ))}
         </Secao>
-        {pode({ perfil }, "configuracoes.gerenciar") ? <ConfiguracoesCard /> : null}
+        {empresaAtivaId && pode({ perfil }, "configuracoes.gerenciar") ? <ConfiguracoesCard /> : null}
         <Botao titulo="Sair" icone="log-out-outline" variante="perigo" largura="cheia" onPress={onSair} />
       </Folha>
       <FormularioCompraRapida visivel={compraRapidaAberta} onFechar={() => setCompraRapidaAberta(false)} />
