@@ -4,6 +4,17 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api-fideliza.nexta.click"
+      }
+    },
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api-fideliza.nexta.click"
+      },
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   }

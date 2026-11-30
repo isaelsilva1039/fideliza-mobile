@@ -51,3 +51,18 @@ As chaves da Stripe pertencem somente ao backend. Nunca use `EXPO_PUBLIC` para s
 Em **Meu plano → Faturas**, faturas abertas possuem **Pagar fatura**. O pagamento seguro abre em WebView dentro do app, com opção de copiar o link. Quando a Stripe disponibiliza uma tentativa Pix válida na própria fatura, são exibidos QR Code, validade e botão **Copiar Pix** (`expo-clipboard`). A consulta é atualizada a cada 5 segundos; **Já paguei** consulta novamente sem conceder acesso antes do webhook. As opções no checkout dependem dos métodos habilitados na conta Stripe, inclusive a elegibilidade e autorização do Pix Automático para assinaturas.
 
 Em **Meu plano → Assinatura**, a cobrança aberta mais recente aparece diretamente com valor, botão **Pagar agora** e Pix válido, quando emitido pela Stripe. Não é necessário abrir o histórico para pagar. A confirmação é consultada a cada 5 segundos com a tela aberta; ao confirmar, faturas, assinatura e consumo são atualizados automaticamente. Outras cobranças ficam acessíveis na aba Faturas.
+
+## Gerar Android com a API de produção
+
+Os perfis abaixo fixam a API em `https://api-fideliza.nexta.click`.
+
+```bash
+# APK para instalar diretamente no celular
+npx eas-cli build --platform android --profile preview
+
+# AAB para enviar ao Google Play
+npx eas-cli build --platform android --profile production
+```
+
+É necessário estar autenticado no Expo com acesso ao projeto `workcte2/fideliza-mobile`.
+O build não publica automaticamente o aplicativo na loja.
