@@ -1,4 +1,11 @@
 import { api, montarQuery } from "../lib/api/client";
+
+export function disponibilidadeCampanhaIa(): Promise<{ disponivel: boolean; pedidoId: string }> {
+  return api.get("/api/campanhas/ia");
+}
+export function criarCampanhaIa(descricao: string, pedidoId: string): Promise<{ id: string }> {
+  return api.post("/api/campanhas/ia", { descricao, pedidoId });
+}
 import type * as c from "./contrato";
 
 /**

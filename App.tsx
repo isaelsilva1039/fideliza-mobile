@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import {
   SafeAreaProvider,
@@ -1070,11 +1070,56 @@ function Inicio({ perfil, onAba }: { perfil: Perfil; onAba: (aba: NomeDeAba) => 
   );
 }
 
+function CriarCampanhaIa({ visivel, onFechar, onCriada }: { visivel: boolean; onFechar: () => void; onCriada: (campanha: Campanha) => void }) {
+  const [descricao, setDescricao] = useState("");
+  const [disponivel, setDisponivel] = useState(false);
+  const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
+  const pedido = useRef("");
+  const enviando = useRef(false);
+  useEffect(() => {
+    if (!visivel) return;
+    let ativo = true;
+    setDisponivel(false); setErro("");
+    servico.disponibilidadeCampanhaIa().then((status) => {
+      if (!ativo) return;
+      pedido.current = status.pedidoId; setDisponivel(status.disponivel);
+      if (!status.disponivel) setErro("A criação com IA ainda não foi configurada. Use o cadastro manual por enquanto.");
+    }).catch((e) => { if (ativo) setErro(mensagemDoErro(e)); });
+    return () => { ativo = false; };
+  }, [visivel]);
+  async function criar() {
+    if (enviando.current || !disponivel) return;
+    enviando.current=true; setCarregando(true); setErro("");
+    const empresa = useSession.getState().session?.empresaAtivaId;
+    try {
+      const criada = await servico.criarCampanhaIa(descricao.trim(), pedido.current);
+      await queryClient.invalidateQueries({ queryKey: [empresa] });
+      if (useSession.getState().session?.empresaAtivaId !== empresa) {
+        setErro("Rascunho salvo na empresa anterior. Selecione essa empresa para revisar."); return;
+      }
+      const detalhe = await servico.obterCampanha(criada.id);
+      onCriada(detalhe.campanha);
+    } catch(e) { setErro(mensagemDoErro(e) + " Confira os rascunhos antes de iniciar outro pedido."); }
+    finally { enviando.current=false; setCarregando(false); }
+  }
+  return <Folha visivel={visivel} titulo="Criar com IA" onFechar={() => { if (!carregando) onFechar(); }}>
+    <Apoio>Descreva a oferta e o prêmio. A IA prepara um rascunho para você revisar, sem ativar.</Apoio>
+    <Campo rotulo="Como vai funcionar?" valor={descricao} onChange={setDescricao} multilinha maxLength={3000} editavel={!carregando}
+      placeholder="Com 8 selos, o cliente ganha um café grátis. Válido por 60 dias." />
+    <Apoio>Confira valores e datas sugeridos antes de disponibilizar. Sua descrição será enviada à OpenAI; não inclua dados pessoais de clientes.</Apoio>
+    {erro ? <Texto>{erro}</Texto> : null}
+    <Botao titulo="Criar rascunho e revisar" icone="sparkles-outline" carregando={carregando} desabilitado={!disponivel || descricao.trim().length<15} onPress={criar} />
+  </Folha>;
+}
+
 function Campanhas({ perfil, podeGerenciar, podeSortear, onAbrirCampanha }: { perfil: Perfil; podeGerenciar: boolean; podeSortear: boolean; onAbrirCampanha: (id: string) => void }) {
   const [busca, setBusca] = useState("");
   const [situacoes, setSituacoes] = useState<SituacaoCampanha[]>([]);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [formAberto, setFormAberto] = useState(false);
+  const [iaAberta, setIaAberta] = useState(false);
+  const [revisaoIa, setRevisaoIa] = useState<Campanha | null>(null);
   const query = useCampanhas({ busca, situacao: situacoes, tamanho: 50 });
   const alterar = useAlterarSituacaoCampanha();
   const sortear = useSortear((sorteio) =>
@@ -1088,6 +1133,7 @@ function Campanhas({ perfil, podeGerenciar, podeSortear, onAbrirCampanha }: { pe
   return (
     <View style={estilos.telaLista}>
       <BarraLista titulo="Campanhas" acao={podeGerenciar ? <Botao titulo="Nova" icone="add" compacto onPress={() => setFormAberto(true)} /> : undefined} />
+      {podeGerenciar ? <Botao titulo="Criar com IA" icone="sparkles-outline" variante="secundario" onPress={() => setIaAberta(true)} /> : null}
       <View style={estilos.filtroResumo}>
         <Botao titulo={totalFiltros ? `Filtros (${totalFiltros})` : "Filtros"} icone={filtrosAbertos ? "chevron-up" : "options-outline"} variante={totalFiltros ? "primario" : "secundario"} compacto onPress={() => setFiltrosAbertos((aberto) => !aberto)} />
         {totalFiltros ? <Botao titulo="Limpar" variante="sutil" compacto onPress={() => { setBusca(""); setSituacoes([]); }} /> : null}
@@ -1119,7 +1165,8 @@ function Campanhas({ perfil, podeGerenciar, podeSortear, onAbrirCampanha }: { pe
           />
         )}
       />
-      <FormularioCampanha visivel={formAberto} onFechar={() => setFormAberto(false)} />
+      <FormularioCampanha visivel={formAberto || Boolean(revisaoIa)} inicial={revisaoIa} onFechar={() => { setFormAberto(false); setRevisaoIa(null); }} />
+      <CriarCampanhaIa visivel={iaAberta} onFechar={() => setIaAberta(false)} onCriada={(campanha) => { setIaAberta(false); setRevisaoIa(campanha); }} />
     </View>
   );
 }
@@ -2326,7 +2373,7 @@ function textoBuscaDoQr(valor: string) {
   return bruto;
 }
 
-function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar: () => void }) {
+function FormularioCampanha({ visivel, onFechar, inicial }: { visivel: boolean; onFechar: () => void; inicial?: Campanha | null }) {
   const session = useSession((estado) => estado.session);
   const empresaAtiva = session?.empresas.find((empresa) => empresa.id === session.empresaAtivaId);
   const nomeEmpresa = empresaAtiva?.nomeFantasia ?? "";
@@ -2364,6 +2411,30 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
     limparFormularioCampanha();
     onFechar();
   });
+  const editar = useMutation({
+    mutationFn: async (entrada: servico.NovaCampanha) => {
+      const { publicar, ...dados } = entrada;
+      await servico.editarCampanha(inicial!.id, dados);
+      if (publicar) await servico.alterarSituacaoCampanha(inicial!.id, "ATIVA");
+    },
+    onSuccess: () => { void queryClient.invalidateQueries(); avisar.sucesso("Campanha revisada e salva."); onFechar(); },
+    onError: (erro) => avisar.erro(mensagemDoErro(erro)),
+  });
+  const salvando = criar.isPending || editar.isPending;
+  const persistir = (entrada: servico.NovaCampanha) => inicial ? editar.mutate(entrada) : criar.mutate(entrada);
+  useEffect(() => {
+    if (!visivel) { limparFormularioCampanha(); return; }
+    if (!inicial) return;
+    setDescricao(inicial.descricao); setTipo(inicial.tipo);
+    setInicio(inicial.iniciaEm.slice(0,10)); setFim(inicial.terminaEm.slice(0,10));
+    setSorteio(inicial.sorteiaEm?.slice(0,10) ?? dataInput(93));
+    setSelosNecessarios(String(inicial.regra.selosNecessarios ?? 10));
+    setValorPorCupom(inicial.regra.valorPorCupom ?? 2000);
+    setValorMinimoCompra(inicial.regra.valorMinimoCompra ?? null);
+    setLimiteDiarioCliente(String(inicial.regra.limiteDiarioCliente ?? 1));
+    setLimiteTotalCupons(inicial.regra.limiteTotalCupons ? String(inicial.regra.limiteTotalCupons) : "");
+    setPremios(inicial.premios.map((p) => ({ id:p.id, nome:p.nome, descricao:p.descricao ?? "", quantidade:String(p.quantidadeTotal), instrucoesRetirada:p.instrucoesRetirada ?? "" })));
+  }, [inicial, visivel]);
   const isCartao = tipo === "CARTAO_FIDELIDADE";
 
   function limparFormularioCampanha() {
@@ -2405,6 +2476,7 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
     // Cartão fidelidade leva só o primeiro; sorteio leva todos.
     const premiosDaVez = isCartao ? premios.slice(0, 1) : premios;
     const premiosParaEnviar = premiosDaVez.map((item) => ({
+      ...(item.id ? { id: item.id } : {}),
       nome: item.nome.trim(),
       descricao: item.descricao.trim() || undefined,
       quantidade: inteiroCampo(item.quantidade) ?? 0,
@@ -2433,7 +2505,7 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
     if (isCartao) {
       const selos = inteiroCampo(selosNecessarios);
       if (!selos || selos < 2 || selos > 30) return avisar.erro("Diga quantos selos completam o cartão, entre 2 e 30.");
-      criar.mutate({
+      persistir({
         nome,
         descricao: textoDescricao,
         tipo,
@@ -2457,7 +2529,7 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
     if (!dataSorteio) return avisar.erro("Informe a data do sorteio no formato AAAA-MM-DD.");
     if (dataSorteio.getTime() < dataFim.getTime()) return avisar.erro("O sorteio precisa ser depois do término da campanha.");
 
-    criar.mutate({
+    persistir({
       nome,
       descricao: textoDescricao,
       tipo,
@@ -2479,7 +2551,8 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
   }
 
   return (
-    <Folha visivel={visivel} titulo="Nova campanha" onFechar={onFechar}>
+    <Folha visivel={visivel} titulo={inicial ? "Revisar campanha" : "Nova campanha"} onFechar={onFechar}>
+      {inicial ? <Apoio>Rascunho criado com IA. Confira prêmios, selos, valores e datas. Sem prazo informado, a sugestão é 90 dias. Só ficará no ar quando você disponibilizar.</Apoio> : null}
       <Seletor<"geral" | "configuracoes">
         rotulo="Aba"
         valor={abaCampanha}
@@ -2493,7 +2566,7 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
       {abaCampanha === "geral" ? (
         <>
           <Secao titulo="Tipo">
-            <Seletor<TipoCampanha>
+            {inicial ? <Texto>{ROTULO_TIPO_CAMPANHA[tipo]}</Texto> : <Seletor<TipoCampanha>
               valor={tipo}
               onChange={escolherTipo}
               coluna
@@ -2501,7 +2574,7 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
                 { valor: "CARTAO_FIDELIDADE", rotulo: "Cartão fidelidade", dica: "Cada compra dá selo. Ao completar o cartão, o cliente ganha o prêmio." },
                 { valor: "SORTEIO", rotulo: "Sorteio", dica: "Cada valor gasto vira cupom. No fim da campanha, você sorteia o prêmio." },
               ]}
-            />
+            />}
           </Secao>
 
           <Secao titulo="Informações gerais">
@@ -2628,8 +2701,8 @@ function FormularioCampanha({ visivel, onFechar }: { visivel: boolean; onFechar:
         <Texto>{resumoNovaCampanha({ tipo, selosNecessarios, valorPorCupom, quantidadePremio: premios.reduce((total, item) => total + (inteiroCampo(item.quantidade) ?? 0), 0) || 1, limiteTotalCupons, premio: premios[0]?.nome ?? "", valorMinimoCompra })}</Texto>
       </Cartao>
       <View style={estilos.acoesLinha}>
-        <Botao titulo="Salvar rascunho" variante="secundario" carregando={criar.isPending} onPress={() => salvar(false)} />
-        <Botao titulo="Disponibilizar" carregando={criar.isPending} onPress={() => salvar(true)} />
+        <Botao titulo="Salvar rascunho" variante="secundario" carregando={salvando} onPress={() => salvar(false)} />
+        <Botao titulo="Disponibilizar" carregando={salvando} onPress={() => salvar(true)} />
       </View>
     </Folha>
   );
@@ -2659,6 +2732,7 @@ function inteiroCampo(valor: string) {
 
 /** Um prêmio enquanto está sendo digitado: tudo texto, como o campo entrega. */
 interface PremioEmEdicao {
+  id?: string;
   nome: string;
   descricao: string;
   quantidade: string;
