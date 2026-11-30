@@ -762,11 +762,13 @@ export interface SubscriptionStatus {
   inicioEm?: string | null;
   vencimentoEm?: string | null;
   fimCarencia?: string | null;
-  situacao: "SEM_PLANO" | "PENDENTE" | "ATIVA" | "CARENCIA" | "BLOQUEADA";
+  situacao: "SEM_PLANO" | "PENDENTE" | "ATIVA" | "CARENCIA" | "BLOQUEADA" | "EM_TESTE" | "TESTE_EXPIRADO";
   liberado: boolean;
   pagamentoConfigurado: boolean;
   possuiClienteStripe: boolean;
   cancelada: boolean;
+  testeInicioEm?: string | null;
+  testeFimEm?: string | null;
 }
 export interface PlanoContratacao {
  id: string; nome: string; descricao?: string | null; precoCentavos: number; periodicidade: "MENSAL" | "ANUAL";

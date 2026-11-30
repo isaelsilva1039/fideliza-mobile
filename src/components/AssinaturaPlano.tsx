@@ -14,6 +14,8 @@ import { moeda } from "../lib/format";
 import { colors, spacing } from "../theme";
 
 const labels = {
+  EM_TESTE: "Teste grátis de 7 dias",
+  TESTE_EXPIRADO: "Teste grátis encerrado",
   SEM_PLANO: "Sem plano",
   PENDENTE: "Aguardando pagamento",
   ATIVA: "Assinatura ativa",
@@ -44,7 +46,11 @@ export function AvisoAssinatura() {
         {labels[s.situacao]}
       </Texto>
       <Apoio>
-        {s.situacao === "CARENCIA"
+        {s.situacao === "EM_TESTE"
+          ? `Seu teste grátis termina em ${data(s.testeFimEm)}. Sem cobrança automática.`
+          : s.situacao === "TESTE_EXPIRADO"
+            ? "Os 7 dias grátis terminaram. Seus dados estão preservados. Contrate um plano em Meu plano para continuar."
+            : s.situacao === "CARENCIA"
           ? `Regularize até ${data(s.fimCarencia)} para evitar bloqueio.`
           : "Novos lançamentos e cadastros indisponíveis. Peça ao administrador para regularizar em Meu plano."}
       </Apoio>
@@ -116,12 +122,17 @@ export function AssinaturaPlano() {
             >
               {labels[s.situacao]}
             </Texto>
-            <Apoio>Início: {data(s.inicioEm)}</Apoio>
-            <Apoio>Vencimento do período pago: {data(s.vencimentoEm)}</Apoio>
-            <Apoio>Fim da carência de 10 dias: {data(s.fimCarencia)}</Apoio>
+            {s.situacao === "EM_TESTE" || s.situacao === "TESTE_EXPIRADO" ? <>
+              <Apoio>Início do teste: {data(s.testeInicioEm)}</Apoio>
+              <Apoio>Fim dos 7 dias grátis: {data(s.testeFimEm)}</Apoio>
+              <Apoio>Sem cartão e sem cobrança automática durante o teste.</Apoio>
+            </> : <>
+              <Apoio>Início: {data(s.inicioEm)}</Apoio>
+              <Apoio>Vencimento do período pago: {data(s.vencimentoEm)}</Apoio>
+              <Apoio>Fim da carência de 10 dias: {data(s.fimCarencia)}</Apoio>
+            </>}
             <Apoio>
-              Cobrança recorrente. O acesso é renovado após a confirmação do
-              pagamento pela Stripe.
+              {s.situacao === "EM_TESTE" || s.situacao === "TESTE_EXPIRADO" ? "O teste respeita os limites do plano escolhido. Ao terminar, contrate um plano para continuar. Se contratar agora, o período pago começa após confirmar o pagamento." : "Cobrança recorrente. O acesso é renovado após a confirmação do pagamento pela Stripe."}
               {s.cancelada
                 ? " Assinatura cancelada; não haverá nova cobrança."
                 : ""}
@@ -136,7 +147,9 @@ export function AssinaturaPlano() {
                 {s.planoId && s.situacao !== "ATIVA" ? (
                   <Botao
                     titulo={
-                      s.situacao === "PENDENTE"
+                      s.situacao === "EM_TESTE" || s.situacao === "TESTE_EXPIRADO"
+                        ? "Contratar plano"
+                        : s.situacao === "PENDENTE"
                         ? "Pagar e ativar plano"
                         : "Regularizar assinatura"
                     }
@@ -201,13 +214,13 @@ export function AssinaturaPlano() {
                   <Apoio>{plan.descricao}</Apoio>
                   <Botao
                     titulo={
-                      s?.liberado && s.planoId === plan.id
+                      s?.situacao === "ATIVA" && s.planoId === plan.id
                         ? "Plano atual"
                         : "Contratar"
                     }
                     desabilitado={
                       !s?.pagamentoConfigurado ||
-                      (s?.liberado && s.planoId === plan.id)
+                      (s?.situacao === "ATIVA" && s.planoId === plan.id)
                     }
                     carregando={busy}
                     onPress={() => void pagar(plan.id)}
