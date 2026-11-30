@@ -22,6 +22,7 @@ const PILHAS_INICIAIS: Pilhas = {
   lancamentos: [{ nome: "lancamentos" }],
   equipe: [{ nome: "equipe" }],
   empresas: [{ nome: "empresas" }],
+  "meu-plano": [{ nome: "meu-plano" }],
 };
 
 interface EstadoNavegacao {
@@ -55,6 +56,7 @@ const clonar = (): Pilhas => ({
   lancamentos: [{ nome: "lancamentos" }],
   equipe: [{ nome: "equipe" }],
   empresas: [{ nome: "empresas" }],
+  "meu-plano": [{ nome: "meu-plano" }],
 });
 
 export const useNavegacao = create<EstadoNavegacao>((set, get) => ({

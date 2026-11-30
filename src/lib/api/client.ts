@@ -1,5 +1,3 @@
-import { NativeModules, Platform } from "react-native";
-
 import { ApiError } from "./errors";
 
 /**
@@ -15,58 +13,21 @@ import { ApiError } from "./errors";
 /* Endereço da API                                                            */
 /* -------------------------------------------------------------------------- */
 
-const API_PORT = 8080;
-
-/** Hosts que só resolvem dentro da própria máquina ou do emulador Android. */
-const SOMENTE_LOCAL = /^(localhost|127\.0\.0\.1|10\.0\.2\.2)$/;
-
-const hostDe = (url: string | undefined) => url?.match(/^https?:\/\/([^/:]+)/)?.[1];
+const API_URL_PADRAO = "https://api-fideliza.nexta.click";
 
 /**
- * O host de onde veio o bundle.
- *
- * Em desenvolvimento o Metro roda na mesma máquina que serve a API, então esse
- * host acerta em todo alvo sem configuração: `10.0.2.2` no emulador Android e o
- * IP da rede local num aparelho físico, iOS ou Android.
+ * O restante do app já inclui `/api` nos caminhos. Aceita tanto a raiz quanto
+ * `https://api-fideliza.nexta.click/api/` sem duplicar esse segmento.
  */
-const hostMetro = hostDe(NativeModules?.SourceCode?.getConstants?.().scriptURL);
+const normalizarUrlBase = (url: string) => url.trim().replace(/\/+$/, "").replace(/\/api$/, "");
 
-/**
- * `EXPO_PUBLIC_API_URL` manda, com uma exceção: quando aponta para um host
- * só-local, o host do Metro vence. Sem isso, um `.env` com `10.0.2.2` — que é o
- * padrão para emulador Android — deixaria todo aparelho físico sem alcançar a
- * API, e o sintoma seria "o app abre e não carrega nada".
- */
-const configurado = process.env.EXPO_PUBLIC_API_URL;
-const usarConfigurado = configurado && !(hostMetro && SOMENTE_LOCAL.test(hostDe(configurado) ?? ""));
-
-export const API_URL = usarConfigurado
-  ? configurado
-  : hostMetro
-    ? `http://${hostMetro}:${API_PORT}`
-    : Platform.select({
-        android: `http://10.0.2.2:${API_PORT}`,
-        default: `http://localhost:${API_PORT}`,
-      })!;
+export const API_URL = normalizarUrlBase(process.env.EXPO_PUBLIC_API_URL || API_URL_PADRAO);
 
 /* -------------------------------------------------------------------------- */
 /* Identidade de quem chama                                                   */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Identidade da requisição.
- *
- * ⚠️ **Isto não é autenticação.** Enquanto o backend não emite token assinado, o
- * identificador do usuário e a empresa ativa viajam em cabeçalhos de texto —
- * qualquer pessoa com o endereço da API forja os dois e lê os dados de qualquer
- * empresa. Serve para desenvolvimento e só.
- *
- * **JWT é obrigatório antes de publicar o app.** Quando existir, só esta função
- * muda: passa a ler o token da sessão e a mandar `Authorization: Bearer`.
- *
- * A sessão é lida direto do store, não por hook, porque o cliente é chamado de
- * fora da árvore React — inclusive de dentro do TanStack Query.
- */
+/** Token persistido no SecureStore e validado no servidor a cada requisição. */
 function cabecalhosDaSessao(): Record<string, string> {
   // `require` tardio, e não `import`: o store importa os tipos dos serviços, que
   // importam este arquivo. Em ciclo de import estático um dos lados chega vazio.
@@ -76,7 +37,7 @@ function cabecalhosDaSessao(): Record<string, string> {
   if (!session) return {};
 
   const cabecalhos: Record<string, string> = {};
-  if (session.usuario.id) cabecalhos["X-Usuario-Id"] = session.usuario.id;
+  if (session.token) cabecalhos.Authorization = `Bearer ${session.token}`;
   if (session.empresaAtivaId) cabecalhos["X-Empresa-Id"] = session.empresaAtivaId;
   return cabecalhos;
 }
@@ -179,7 +140,13 @@ async function requisitar<T>(caminho: string, init?: RequestInit): Promise<T> {
     throw ApiError.rede(API_URL);
   }
 
-  if (!resposta.ok) throw await comoApiError(resposta);
+  if (!resposta.ok) {
+    if (resposta.status === 401 && !caminho.startsWith("/api/auth/")) {
+      const { useSession } = require("../../stores/session") as typeof import("../../stores/session");
+      await useSession.getState().clear();
+    }
+    throw await comoApiError(resposta);
+  }
 
   // 204 é a resposta das baixas (`entregar`, `cancelar`): sucesso sem corpo.
   if (resposta.status === 204) return undefined as T;

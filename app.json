@@ -24,7 +24,12 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.workcte2.fidelizamobile"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -38,6 +43,12 @@
           "cameraPermission": "Usamos a câmera para ler QR Codes e gerar o reconhecimento facial autorizado pelo cliente."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "a6e3b135-1ab0-4331-810c-85ab47e891e6"
+      }
+    },
+    "owner": "workcte2"
   }
 }

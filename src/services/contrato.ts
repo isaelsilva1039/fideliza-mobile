@@ -127,6 +127,7 @@ export interface Empresa {
 }
 
 export interface Sessao {
+  token: string;
   usuario: Usuario;
   empresaAtivaId: string;
   empresas: Empresa[];
@@ -554,6 +555,19 @@ export interface ResultadoCompra {
 /* Portal do cliente                                                          */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * O pedido de código para redefinir a senha do painel.
+ *
+ * Não diz se o e-mail tem conta: volta sempre um `pedidoId`, que é fictício
+ * quando não há conta ou WhatsApp cadastrado. Quem tem conta recebe o código no
+ * celular; quem não tem, não recebe nada — e a tela não distingue os dois.
+ */
+export interface PedidoDeRedefinicaoDeSenha {
+  pedidoId: string;
+  /** Só existe enquanto o envio de mensagem é simulado (ambiente de desenvolvimento). */
+  codigoDemonstracao?: string | null;
+}
+
 export interface PedidoDeCodigo {
   pedidoId: string;
   /** `"(99) *****-2233"` — confirma o aparelho sem revelar o número. */
@@ -721,4 +735,57 @@ export interface Analise {
     /** Centavos. */
     valor: number;
   }>;
+}
+
+export interface ConsumoPlano {
+  empresaId: string;
+  planoId?: string | null;
+  planoNome?: string | null;
+  inicioMes: string;
+  proximaRenovacaoWhatsapp: string;
+  recursos: Array<{
+    chave: string;
+    nome: string;
+    utilizado: number;
+    limite?: number | null;
+    percentual?: number | null;
+    situacao: "NORMAL" | "ATENCAO" | "ATINGIDO" | "ILIMITADO" | "NAO_INCLUIDO";
+  }>;
+}
+
+export interface SubscriptionStatus {
+  empresaId: string;
+  planoId?: string | null;
+  planoNome?: string | null;
+  precoCentavos?: number | null;
+  periodicidade?: "MENSAL" | "ANUAL" | null;
+  inicioEm?: string | null;
+  vencimentoEm?: string | null;
+  fimCarencia?: string | null;
+  situacao: "SEM_PLANO" | "PENDENTE" | "ATIVA" | "CARENCIA" | "BLOQUEADA";
+  liberado: boolean;
+  pagamentoConfigurado: boolean;
+  possuiClienteStripe: boolean;
+  cancelada: boolean;
+}
+export interface PlanoContratacao {
+ id: string; nome: string; descricao?: string | null; precoCentavos: number; periodicidade: "MENSAL" | "ANUAL";
+ limiteClientes?: number | null; limiteCampanhas?: number | null; limiteUsuarios?: number | null;
+}
+
+export interface Invoice {
+  id: string; numero?: string | null; situacao: string; moeda: string;
+  totalCentavos: number; pagoCentavos: number; saldoCentavos: number;
+  emitidaEm?: string | null; vencimentoEm?: string | null; pagaEm?: string | null; pdfUrl?: string | null;
+}
+export interface InvoicePage {
+  itens: Invoice[]; possuiMais: boolean; proximoCursor?: string | null;
+  pagamentoConfigurado: boolean; possuiClienteStripe: boolean;
+}
+
+export interface InvoicePayment {
+ situacao: string;
+ url?: string | null;
+ pixCopiaECola?: string | null;
+ pixExpiraEm?: string | null;
 }

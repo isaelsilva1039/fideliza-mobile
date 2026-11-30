@@ -31,6 +31,23 @@ export function sair(): Promise<void> {
   return api.post<void>("/api/auth/logout");
 }
 
+/**
+ * "Esqueci minha senha", passo 1: o código vai para o WhatsApp cadastrado no
+ * usuário. A resposta é a mesma tenha o e-mail conta ou não.
+ */
+export function pedirCodigoDeSenha(email: string): Promise<c.PedidoDeRedefinicaoDeSenha> {
+  return api.post<c.PedidoDeRedefinicaoDeSenha>("/api/auth/senha/codigo", { email });
+}
+
+/** Passo 2: confere o código e grava a senha nova. */
+export function redefinirSenha(entrada: {
+  pedidoId: string;
+  codigo: string;
+  novaSenha: string;
+}): Promise<void> {
+  return api.post<void>("/api/auth/senha/redefinir", entrada);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Empresas                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -441,4 +458,21 @@ export function marcarNotificacaoPortalComoLida(
     `/api/portal/notificacoes/${notificacaoId}/lida`,
     { pedidoId },
   );
+}
+
+export function consultarConsumoPlano(): Promise<c.ConsumoPlano> {
+  return api.get("/api/plano/consumo");
+}
+
+export function consultarAssinatura(): Promise<c.SubscriptionStatus> { return api.get("/api/assinatura"); }
+export function planosContratacao(): Promise<c.PlanoContratacao[]> { return api.get("/api/assinatura/planos"); }
+export function contratarPlano(planoId: string): Promise<{ url: string }> { return api.post("/api/assinatura/checkout", { planoId }); }
+export function portalPagamento(): Promise<{ url: string }> { return api.post("/api/assinatura/portal"); }
+
+export function consultarFaturas(cursor?: string | null, situacao?: string): Promise<c.InvoicePage> {
+ return api.get(`/api/assinatura/faturas${montarQuery({cursor,situacao,tamanho:10})}`);
+}
+
+export function consultarPagamentoFatura(id: string): Promise<c.InvoicePayment> {
+ return api.get(`/api/assinatura/faturas/${encodeURIComponent(id)}/pagamento`);
 }

@@ -72,7 +72,7 @@ const VAZIO: Formulario = {
   iniciaEm: hojeIso(),
   terminaEm: "",
   sorteiaEm: "",
-  selosNecessarios: "10",
+  selosNecessarios: "",
   valorPorCupom: 1000,
   valorMinimoCompra: null,
   limiteTotalCupons: "",
@@ -131,7 +131,7 @@ export function CampanhaForm({ id, aoVoltar }: { id?: string; aoVoltar: () => vo
       iniciaEm: carregada.iniciaEm.slice(0, 10),
       terminaEm: carregada.terminaEm.slice(0, 10),
       sorteiaEm: carregada.sorteiaEm?.slice(0, 10) ?? "",
-      selosNecessarios: String(carregada.regra.selosNecessarios ?? 10),
+      selosNecessarios: carregada.regra.selosNecessarios?.toString() ?? "",
       valorPorCupom: carregada.regra.valorPorCupom ?? 1000,
       valorMinimoCompra: carregada.regra.valorMinimoCompra ?? null,
       limiteTotalCupons: carregada.regra.limiteTotalCupons?.toString() ?? "",
@@ -218,8 +218,8 @@ export function CampanhaForm({ id, aoVoltar }: { id?: string; aoVoltar: () => vo
       }
     } else {
       const selos = Number(form.selosNecessarios);
-      if (!Number.isInteger(selos) || selos < 1) {
-        problemas.selosNecessarios = "Informe um número inteiro de selos.";
+      if (!Number.isInteger(selos) || selos < 2 || selos > 30) {
+        problemas.selosNecessarios = "Informe de 2 a 30 selos para ganhar o prêmio.";
       }
     }
 
@@ -345,11 +345,12 @@ export function CampanhaForm({ id, aoVoltar }: { id?: string; aoVoltar: () => vo
           </>
         ) : (
           <Campo
-            rotulo="Selos para completar"
+            rotulo="Quantos selos o cliente precisa juntar para ganhar?"
             valor={form.selosNecessarios}
             onChange={(v) => atualizar("selosNecessarios", v.replace(/\D/g, ""))}
             teclado="number-pad"
-            dica="Quantos selos o cliente junta antes de ganhar o prêmio."
+            placeholder="Ex.: 10"
+            dica="Informe de 2 a 30 selos. Ao completar essa quantidade, o cliente ganha o prêmio."
             erro={erros.selosNecessarios}
           />
         )}

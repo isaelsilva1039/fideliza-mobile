@@ -30,6 +30,9 @@ import {
 
 import { Avatar, Apoio, Cartao, Divisor, Icone, Linha, Numero, Rotulo, Secao, Selo, Selos, Texto, Titulo } from "./src/components/ui/base";
 import { Botao, BotaoIcone } from "./src/components/ui/Botao";
+import { AvisoAssinatura } from "./src/components/AssinaturaPlano";
+import { useAssinatura } from "./src/hooks/use-queries";
+import { MeuPlano } from "./src/screens/MeuPlano";
 import { ReconhecimentoFacial } from "./src/components/ReconhecimentoFacial";
 import { Analises } from "./src/screens/Analises";
 import { Busca, Campo, CampoMoeda, Filtros, Interruptor, Seletor } from "./src/components/ui/formulario";
@@ -60,7 +63,7 @@ import {
   useSortear,
   useTodasEmpresas,
 } from "./src/hooks/use-queries";
-import { mensagemDoErro } from "./src/lib/api/errors";
+import { errosPorCampo, mensagemDoErro } from "./src/lib/api/errors";
 import { data, dataHora, desde, diaMes, documento, moeda, paraIso, plural, telefone, variacao } from "./src/lib/format";
 import { MENU, TITULOS, type NomeDeAba } from "./src/navigation/rotas";
 import * as servico from "./src/services";
@@ -101,7 +104,7 @@ const queryClient = new QueryClient({
   },
 });
 
-type FluxoPublico = "login" | "portal-documento" | "portal-codigo" | "portal-cartao";
+type FluxoPublico = "login" | "senha" | "portal-documento" | "portal-codigo" | "portal-cartao";
 type AbaAtual = NomeDeAba | "notificacoes";
 
 export default function App() {
@@ -167,6 +170,9 @@ function FidelizaApp() {
   if (!hydrated) return <CarregandoTela />;
 
   if (!session) {
+    if (fluxoPublico === "senha") {
+      return <RecuperarSenha onVoltar={() => setFluxoPublico("login")} />;
+    }
     return fluxoPublico === "login" ? (
       <Login
         onEntrar={async (email, senha) => {
@@ -179,6 +185,7 @@ function FidelizaApp() {
           }
         }}
         onCliente={() => setFluxoPublico("portal-documento")}
+        onEsqueciSenha={() => setFluxoPublico("senha")}
       />
     ) : (
       <PortalCliente fluxo={fluxoPublico} onFluxo={setFluxoPublico} />
@@ -236,6 +243,7 @@ function FidelizaApp() {
       {aba === "lancamentos" ? <Lancamentos /> : null}
       {aba === "equipe" ? <Equipe perfil={session.usuario.perfil} /> : null}
       {aba === "empresas" ? <Empresas /> : null}
+      {aba === "meu-plano" ? <MeuPlano /> : null}
       {aba === "notificacoes" ? <Notificacoes /> : null}
     </Shell>
   );
@@ -294,7 +302,7 @@ function Notificacoes() {
   );
 }
 
-function Login({ onEntrar, onCliente }: { onEntrar: (email: string, senha: string) => Promise<void>; onCliente: () => void }) {
+function Login({ onEntrar, onCliente, onEsqueciSenha }: { onEntrar: (email: string, senha: string) => Promise<void>; onCliente: () => void; onEsqueciSenha: () => void }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -317,12 +325,110 @@ function Login({ onEntrar, onCliente }: { onEntrar: (email: string, senha: strin
       <Campo rotulo="E-mail" valor={email} onChange={setEmail} teclado="email-address" autoCapitalize="none" placeholder="voce@empresa.com" />
       <Campo rotulo="Senha" valor={senha} onChange={setSenha} segredo placeholder="Sua senha" />
       <Botao titulo="Entrar" icone="log-in-outline" largura="cheia" carregando={carregando} onPress={() => void entrar()} />
+      <Botao titulo="Esqueci minha senha" variante="sutil" largura="cheia" onPress={onEsqueciSenha} />
       <View style={estilos.divisorComTexto}>
         <View style={estilos.linha} />
         <Apoio>ou</Apoio>
         <View style={estilos.linha} />
       </View>
       <Botao titulo="Sou cliente" icone="card-outline" variante="secundario" largura="cheia" onPress={onCliente} />
+    </AuthLayout>
+  );
+}
+
+/**
+ * "Esqueci minha senha", em dois passos: o e-mail, e depois o código que chegou
+ * no WhatsApp cadastrado junto com a senha nova.
+ *
+ * A confirmação do primeiro passo é a mesma tenha o e-mail conta ou não — a
+ * tela é pública, e dizer "esse e-mail não existe" entregaria a lista de quem
+ * tem acesso. Quem não tem conta simplesmente não recebe o código.
+ */
+function RecuperarSenha({ onVoltar }: { onVoltar: () => void }) {
+  const [passo, setPasso] = useState<"email" | "codigo" | "pronto">("email");
+  const [email, setEmail] = useState("");
+  const [pedidoId, setPedidoId] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [novaSenha, setNovaSenha] = useState("");
+  const [confirmacao, setConfirmacao] = useState("");
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [carregando, setCarregando] = useState(false);
+
+  function falhou(erro: unknown) {
+    // O servidor aponta o campo (código errado, senha curta) ou manda só a
+    // frase (código expirado, bloqueado). Os dois caminhos aparecem.
+    const porCampo = errosPorCampo(erro);
+    setErros(porCampo);
+    if (Object.keys(porCampo).length === 0) avisar.erro(mensagemDoErro(erro));
+  }
+
+  async function pedirCodigo() {
+    if (!email.trim()) return setErros({ email: "Informe seu e-mail." });
+    setCarregando(true);
+    try {
+      const pedido = await servico.pedirCodigoDeSenha(email.trim());
+      setPedidoId(pedido.pedidoId);
+      setCodigo(pedido.codigoDemonstracao ?? "");
+      setErros({});
+      setPasso("codigo");
+      // Só sem credencial de WhatsApp configurada: nada saiu, e sem mostrar na
+      // tela não haveria como concluir em ambiente de desenvolvimento.
+      if (pedido.codigoDemonstracao) {
+        Alert.alert("Envio de mensagem desativado", `Seu código é ${pedido.codigoDemonstracao}.`);
+      }
+    } catch (erro) {
+      falhou(erro);
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function salvar() {
+    const locais: Record<string, string> = {};
+    if (!/^\d{6}$/.test(codigo.trim())) locais.codigo = "O código tem 6 números.";
+    if (novaSenha.length < 6) locais.novaSenha = "A senha precisa ter pelo menos 6 caracteres.";
+    if (novaSenha !== confirmacao) locais.confirmacao = "As senhas não conferem.";
+    if (Object.keys(locais).length > 0) return setErros(locais);
+
+    setCarregando(true);
+    try {
+      await servico.redefinirSenha({ pedidoId, codigo: codigo.trim(), novaSenha });
+      setErros({});
+      setPasso("pronto");
+    } catch (erro) {
+      falhou(erro);
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  if (passo === "pronto") {
+    return (
+      <AuthLayout subtitulo="Senha alterada. Já dá para entrar com a nova.">
+        <Botao titulo="Ir para a entrada" icone="log-in-outline" largura="cheia" onPress={onVoltar} />
+      </AuthLayout>
+    );
+  }
+
+  if (passo === "codigo") {
+    return (
+      <AuthLayout
+        subtitulo="Se existir uma conta com esse e-mail e um WhatsApp cadastrado, mandamos um código de 6 números para ele. Ele vale por 10 minutos."
+        voltar={() => setPasso("email")}
+      >
+        <Campo rotulo="Código recebido" valor={codigo} onChange={setCodigo} teclado="numeric" maxLength={6} placeholder="000000" erro={erros.codigo} />
+        <Campo rotulo="Senha nova" valor={novaSenha} onChange={setNovaSenha} segredo autoCapitalize="none" placeholder="Pelo menos 6 caracteres" erro={erros.novaSenha} />
+        <Campo rotulo="Repita a senha nova" valor={confirmacao} onChange={setConfirmacao} segredo autoCapitalize="none" placeholder="A mesma senha" erro={erros.confirmacao} />
+        <Botao titulo="Salvar senha nova" icone="key-outline" largura="cheia" carregando={carregando} onPress={() => void salvar()} />
+        <Botao titulo="Não recebi o código" variante="sutil" largura="cheia" onPress={() => setPasso("email")} />
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout subtitulo="Informe seu e-mail e enviaremos um código para o WhatsApp cadastrado no seu acesso." voltar={onVoltar}>
+      <Campo rotulo="E-mail" valor={email} onChange={setEmail} teclado="email-address" autoCapitalize="none" placeholder="voce@empresa.com" erro={erros.email} />
+      <Botao titulo="Enviar código" icone="chatbubble-ellipses-outline" largura="cheia" carregando={carregando} onPress={() => void pedirCodigo()} />
     </AuthLayout>
   );
 }
@@ -723,6 +829,7 @@ function Shell({
   onSair: () => void;
   children: ReactNode;
 }) {
+  const assinatura = useAssinatura();
   const [menuAberto, setMenuAberto] = useState(false);
   const [perfilAberto, setPerfilAberto] = useState(false);
   const [compraRapidaAberta, setCompraRapidaAberta] = useState(false);
@@ -755,8 +862,9 @@ function Shell({
           <Titulo>{aba === "notificacoes" ? "Notificações" : TITULOS[aba]}</Titulo>
         </View>
       </View>
+      <AvisoAssinatura />
       <View style={estilos.miolo}>{children}</View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Registrar compra" style={[estilos.fabCompra, { bottom: bordas.bottom + 92 }]} onPress={() => setCompraRapidaAberta(true)}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Registrar compra" disabled={!assinatura.data?.liberado} style={[estilos.fabCompra, { opacity: assinatura.data?.liberado ? 1 : 0.5 }, { bottom: bordas.bottom + 92 }]} onPress={() => setCompraRapidaAberta(true)}>
         <Icone nome="cash-outline" tamanho={26} cor={colors.primaryForeground} />
       </Pressable>
       <View style={[estilos.navbar, { bottom: bordas.bottom + spacing.md }]}>

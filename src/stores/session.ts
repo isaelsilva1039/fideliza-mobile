@@ -25,6 +25,7 @@ const CHAVE = "fideliza.mobile.sessao";
  * remontamos o resto da rede.
  */
 interface SessaoPersistida {
+  token: string;
   usuario: Usuario;
   empresaAtivaId: string;
   empresas: Array<Pick<Empresa, "id" | "nomeFantasia" | "situacao">>;
@@ -59,6 +60,7 @@ async function persistir(sessao: Sessao | null): Promise<void> {
     }
 
     const enxuta: SessaoPersistida = {
+      token: sessao.token,
       usuario: sessao.usuario,
       empresaAtivaId: sessao.empresaAtivaId,
       empresas: sessao.empresas.map((e) => ({
@@ -91,9 +93,11 @@ export const useSession = create<EstadoSessao>((set, get) => ({
       }
 
       const persistida = JSON.parse(bruto) as SessaoPersistida;
+      if (!persistida.token) { await persistir(null); set({ session: null, hydrated: true }); return; }
 
       set({
         session: {
+          token: persistida.token,
           usuario: persistida.usuario,
           empresaAtivaId: persistida.empresaAtivaId,
           // As empresas voltam parciais; a consulta de empresas completa depois.

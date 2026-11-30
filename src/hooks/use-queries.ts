@@ -438,3 +438,20 @@ export function useEditarEmpresa(aoSalvar?: () => void) {
 export function useSalvarConfiguracao() {
   return useMutacao(servico.salvarConfiguracao, { sucesso: "Configurações salvas." });
 }
+
+export function useConsumoPlano(enabled = true) {
+  const empresaId = useEmpresaAtivaId();
+  return useQuery({
+    queryKey: [empresaId, "consumo-plano"],
+    queryFn: servico.consultarConsumoPlano,
+    enabled: enabled && Boolean(empresaId),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useAssinatura(enabled = true) {
+  const empresaId = useEmpresaAtivaId();
+  const token = useSession((state) => state.session?.token);
+  return useQuery({ queryKey: [empresaId, "assinatura"], queryFn: servico.consultarAssinatura,
+    enabled: enabled && Boolean(empresaId && token), refetchInterval: 30_000 });
+}

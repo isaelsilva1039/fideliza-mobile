@@ -72,6 +72,7 @@ export function Inicio() {
           onChange={(valor) => setDias(valor)}
         />
 
+
         <Conteudo consulta={consulta}>
           {(resumo) => (
             <View style={{ gap: spacing.lg }}>

@@ -23,6 +23,7 @@ export type Rota =
   | { nome: "lancamentos" }
   | { nome: "equipe" }
   | { nome: "empresas" }
+  | { nome: "meu-plano" }
   /* Empilhadas ------------------------------------------------------------- */
   | { nome: "campanha"; id: string }
   | { nome: "campanha-form"; id?: string }
@@ -44,6 +45,7 @@ export const ABAS = [
   "lancamentos",
   "equipe",
   "empresas",
+  "meu-plano",
 ] as const;
 
 export type NomeDeAba = (typeof ABAS)[number];
@@ -117,6 +119,13 @@ export const MENU: readonly ItemDeMenu[] = [
     permissao: "auditoria.ver",
   },
   {
+    rota: "meu-plano",
+    titulo: "Meu plano",
+    icone: "card-outline",
+    dica: "Assinatura, consumo e faturas",
+    permissao: "configuracoes.gerenciar",
+  },
+  {
     rota: "equipe",
     titulo: "Equipe",
     icone: "people-circle-outline",
@@ -142,6 +151,7 @@ export const TITULOS: Record<NomeDeRota, string> = {
   lancamentos: "Lançamentos",
   equipe: "Equipe",
   empresas: "Empresas",
+  "meu-plano": "Meu plano",
   campanha: "Campanha",
   "campanha-form": "Campanha",
   participantes: "Participantes",
