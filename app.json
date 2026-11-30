@@ -29,7 +29,8 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "com.workcte2.fidelizamobile"
+      "package": "fideliza.mais",
+      "versionCode": 5
     },
     "web": {
       "favicon": "./assets/favicon.png"
