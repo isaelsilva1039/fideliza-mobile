@@ -29,8 +29,7 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "fideliza.mais",
-      "versionCode": 5
+      "package": "fideliza.mais"
     },
     "web": {
       "favicon": "./assets/favicon.png"

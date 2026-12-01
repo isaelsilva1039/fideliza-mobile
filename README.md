@@ -66,3 +66,16 @@ npx eas-cli build --platform android --profile production
 
 É necessário estar autenticado no Expo com acesso ao projeto `workcte2/fideliza-mobile`.
 O build não publica automaticamente o aplicativo na loja.
+
+### Assinatura do Google Play
+
+O pacote Android é `fideliza.mais`. Os perfis usam as credenciais remotas do EAS,
+já configuradas com a chave de upload original aceita pelo Google Play.
+SHA-1 esperado: `0A:4C:53:E2:DC:F0:F5:14:FC:50:66:83:F5:EB:80:17:9E:77:22:5B`.
+Não gere outra chave ao publicar atualizações.
+
+O perfil `production` gera AAB com incremento automático do `versionCode` remoto.
+O perfil `preview` gera APK para instalação direta. Ambos usam a API de produção.
+
+Arquivos `credentials.json`, `.credentials-original/` e keystores locais são privados
+e ficam fora do Git. O build normal não depende desses arquivos locais.

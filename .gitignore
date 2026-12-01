@@ -43,3 +43,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Credenciais locais de assinatura (nunca versionar)
+credentials.json
+.credentials-original/
