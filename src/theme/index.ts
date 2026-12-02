@@ -1,3 +1,4 @@
+import { companyPalette } from "./company-palette";
 /**
  * O tema, num lugar só.
  *
@@ -11,7 +12,7 @@
  */
 
 /** Escala da marca, de fundo quase branco a verde de título. */
-export const brand = {
+const defaultBrand = {
   50: "#F0FFF7",
   100: "#7DFABE",
   200: "#6AE899",
@@ -23,6 +24,10 @@ export const brand = {
   800: "#175F46",
   900: "#104936",
 } as const;
+
+export const brand = new Proxy(defaultBrand, {
+  get: (target, key) => paletteForCompany()?.["brand-" + String(key)] ?? target[key as unknown as keyof typeof target],
+});
 
 const claras = {
   /* Superfícies ------------------------------------------------------------ */
@@ -156,7 +161,37 @@ const escuras: Paleta = {
 export type Esquema = "claro" | "escuro";
 
 let esquemaAtual: Esquema = "claro";
+let identidade: {primary?: string; secondary?: string} = {};
+let versaoIdentidade = 0;
+export const lerVersaoIdentidade = () => versaoIdentidade;
+export function contraste(hex:string):string {
+ const v=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+ const l=.2126*v[0]+.7152*v[1]+.0722*v[2];return (l+.05)/.05>=1.05/(l+.05)?"#000000":"#FFFFFF";
+}
+export function definirIdentidade(primary?:string|null,secondary?:string|null){
+ const valida=(v?:string|null)=>v&&/^#[a-f0-9]{6}$/i.test(v)?v:undefined;
+ const nova={primary:valida(primary),secondary:valida(secondary)};
+ if(JSON.stringify(nova)===JSON.stringify(identidade))return;
+ identidade=nova;versaoIdentidade++;ouvintes.forEach(fn=>fn());
+}
 const ouvintes = new Set<() => void>();
+
+let paletteCacheKey = "";
+let paletteCache: Record<string, string> | undefined;
+function paletteForCompany() {
+ const key = `${identidade.primary ?? ""}:${identidade.secondary ?? ""}:${esquemaAtual}`;
+ if (key !== paletteCacheKey) {
+  paletteCacheKey = key;
+  paletteCache = identidade.primary || identidade.secondary ? companyPalette(identidade.primary ?? "#30B27F", identidade.secondary ?? "#EEF6F2", esquemaAtual === "escuro") : undefined;
+ }
+ return paletteCache;
+}
+const paletteNames: Partial<Record<keyof Paleta, string>> = {
+ surface: "card", surfaceMuted: "muted", muted: "muted-foreground",
+ primaryForeground: "primary-foreground", secondaryForeground: "secondary-foreground",
+ accentForeground: "accent-foreground", successForeground: "success-foreground", successSubtle: "success-subtle",
+ chart1: "chart-1", chart2: "chart-2", chartGrid: "chart-grid", chartMuted: "chart-muted",
+};
 
 /**
  * As cores do esquema em vigor.
@@ -172,7 +207,12 @@ const ouvintes = new Set<() => void>();
  * esquema e renderizar de novo a raiz basta para tudo mudar junto.
  */
 export const colors: Paleta = new Proxy({} as Paleta, {
-  get: (_, chave) => (esquemaAtual === "escuro" ? escuras : claras)[chave as keyof Paleta],
+  get: (_, chave) => {
+    const palette = paletteForCompany();
+    const custom = palette?.[paletteNames[chave as keyof Paleta] ?? String(chave)];
+    if (custom) return custom;
+    return (esquemaAtual === "escuro" ? escuras : claras)[chave as keyof Paleta];
+  },
   // `Object.keys(colors)` e espalhamento continuam funcionando.
   ownKeys: () => Reflect.ownKeys(claras),
   getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
@@ -201,15 +241,16 @@ export function esquemaEmVigor(): Esquema {
  * `const estilos = folhaTematica(() => StyleSheet.create({ ... }))`.
  */
 export function folhaTematica<T extends object>(criar: () => T): T {
-  const cache = {} as Record<Esquema, T | undefined>;
+  const cache = new Map<string,T>();
 
   const folha = (): T => {
-    const anterior = esquemaAtual;
-    const pronta = cache[anterior];
+    const anterior = esquemaAtual + ":" + versaoIdentidade;
+    const pronta = cache.get(anterior);
     if (pronta) return pronta;
 
     const nova = criar();
-    cache[anterior] = nova;
+    cache.clear();
+    cache.set(anterior,nova);
     return nova;
   };
 

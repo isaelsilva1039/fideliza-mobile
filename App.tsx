@@ -1,3 +1,6 @@
+import { RankingEquipe } from "./src/screens/RankingEquipe";
+import { IdentidadeEmpresa, AvisosWhatsapp } from "./src/screens/IdentidadeEmpresa";
+import { definirIdentidade, lerVersaoIdentidade, ouvirEsquema } from "./src/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
@@ -8,7 +11,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -55,6 +58,7 @@ import {
   useEstadoWhatsApp,
   useEntregas,
   useEquipe,
+  useEmpresasDoUsuario,
   useInicio,
   useParticipantes,
   useFichaCliente,
@@ -108,6 +112,7 @@ type FluxoPublico = "login" | "senha" | "portal-documento" | "portal-codigo" | "
 type AbaAtual = NomeDeAba | "notificacoes";
 
 export default function App() {
+  const identidade = useSyncExternalStore(ouvirEsquema,lerVersaoIdentidade,lerVersaoIdentidade);
   const esquema = useTema((estado) => estado.esquema);
   const carregado = useTema((estado) => estado.carregado);
   const carregar = useTema((estado) => estado.carregar);
@@ -138,7 +143,7 @@ export default function App() {
         sem uma renderização nova ninguém as acessa. Remontar custa o estado de
         tela, e trocar de tema é raro o bastante para isso não incomodar.
       */}
-      <FidelizaApp key={esquema} />
+      <FidelizaApp key={`${esquema}:${identidade}`} />
       <Toasts />
     </QueryClientProvider>
     </SafeAreaProvider>
@@ -147,6 +152,9 @@ export default function App() {
 
 function FidelizaApp() {
   const { session, hydrated, hydrate, setSession, clear, setEmpresaAtiva } = useSession();
+  const catalogoIdentidade = useEmpresasDoUsuario();
+  const empresaIdentidade = catalogoIdentidade.data?.find(e=>e.id===session?.empresaAtivaId) ?? session?.empresas.find(e=>e.id===session?.empresaAtivaId);
+  useEffect(()=>{definirIdentidade(session?empresaIdentidade?.corPrimaria:null,session?empresaIdentidade?.corSecundaria:null);},[session?.empresaAtivaId,!!session,empresaIdentidade?.corPrimaria,empresaIdentidade?.corSecundaria]);
   const catalogoDono = useTodasEmpresas(session?.usuario.perfil === "DONO");
   useEffect(() => {
     if (session?.usuario.perfil === "DONO" && catalogoDono.data &&
@@ -1902,10 +1910,13 @@ function Lancamentos() {
 }
 
 function Equipe({ perfil }: { perfil: Perfil }) {
+  const [ranking,setRanking]=useState(false);
   const [formAberto, setFormAberto] = useState(false);
   const query = useEquipe();
+  if(ranking)return <RankingEquipe onVoltar={()=>setRanking(false)}/>;
   return (
     <View style={estilos.telaLista}>
+      <Botao titulo="🏆 Ranking da equipe" variante="secundario" onPress={()=>setRanking(true)}/>
       <BarraLista titulo="Equipe" acao={<Botao titulo="Novo" icone="person-add-outline" compacto onPress={() => setFormAberto(true)} />} />
       <FlatList
         data={query.data ?? []}
@@ -2848,7 +2859,7 @@ function FolhaDoSorteio({
 }
 
 /** Cores da marca mais dois contrastes, para o confete não virar um borrão verde. */
-const CORES_DO_CONFETE = [
+const coresDoConfete = () => [
   brand[300],
   brand[500],
   brand[100],
@@ -2881,7 +2892,7 @@ function Confete({ visivel }: { visivel: boolean }) {
       esquerda: Math.random(),
       atraso: Math.random() * 900,
       duracao: 2200 + Math.random() * 1600,
-      cor: CORES_DO_CONFETE[Math.floor(Math.random() * CORES_DO_CONFETE.length)],
+      cor: coresDoConfete()[Math.floor(Math.random() * coresDoConfete().length)],
       largura: 6 + Math.random() * 6,
       altura: 9 + Math.random() * 8,
       giros: 1 + Math.random() * 2,
@@ -3175,6 +3186,8 @@ function ConfiguracoesCard() {
   return (
     <Cartao>
       <Titulo nivel={3}>Configurações da loja</Titulo>
+      <IdentidadeEmpresa />
+      <AvisosWhatsapp />
       <Interruptor titulo="Avisar cliente" valor={valor.avisarCliente} onChange={(v) => setValor({ ...valor, avisarCliente: v })} />
       <Interruptor
         titulo="Mandar o aviso por WhatsApp"
@@ -3415,6 +3428,7 @@ function LogoMarca({ grande = false }: { grande?: boolean }) {
     <View style={estilos.logoMarca}>
       <Image
         source={LOGO}
+        tintColor={colors.heading}
         resizeMode="contain"
         style={grande ? estilos.logoImagemGrande : estilos.logoImagem}
       />

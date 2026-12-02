@@ -490,3 +490,10 @@ export function consultarFaturas(cursor?: string | null, situacao?: string): Pro
 export function consultarPagamentoFatura(id: string): Promise<c.InvoicePayment> {
  return api.get(`/api/assinatura/faturas/${encodeURIComponent(id)}/pagamento`);
 }
+
+export interface RankingColaborador {posicao:number;usuarioId:string;nome:string;lancamentos:number;selos:number;cupons:number;clientesAtendidos:number;valorCompras:number;cancelados:number}
+export interface PaginaRanking {conteudo:RankingColaborador[];pagina:number;totalPaginas:number;totalElementos:number}
+export function rankingEquipe(inicio:string,fim:string,ordem:string,pagina:number):Promise<PaginaRanking>{return api.get("/api/equipe/ranking"+montarQuery({inicio,fim,ordem,pagina,tamanho:20}));}
+export function salvarCores(corPrimaria:string,corSecundaria:string):Promise<c.Empresa>{return api.patch("/api/empresa/identidade",{corPrimaria,corSecundaria});}
+export interface AvisoWhatsapp {id:string;tipo:string;criadoEm:string;enviadoEm:string|null;tentativas:number;situacao:string}
+export function avisosWhatsapp():Promise<AvisoWhatsapp[]>{return api.get("/api/configuracoes/whatsapp/avisos");}

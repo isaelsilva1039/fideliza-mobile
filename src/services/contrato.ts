@@ -114,6 +114,8 @@ export interface Usuario {
 }
 
 export interface Empresa {
+  corPrimaria?: string | null;
+  corSecundaria?: string | null;
   id: string;
   nomeFantasia: string;
   razaoSocial: string;

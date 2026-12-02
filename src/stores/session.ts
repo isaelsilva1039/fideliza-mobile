@@ -28,7 +28,7 @@ interface SessaoPersistida {
   token: string;
   usuario: Usuario;
   empresaAtivaId: string;
-  empresas: Array<Pick<Empresa, "id" | "nomeFantasia" | "situacao">>;
+  empresas: Array<Pick<Empresa, "id" | "nomeFantasia" | "situacao" | "corPrimaria" | "corSecundaria">>;
 }
 
 export interface EstadoSessao {
@@ -67,6 +67,7 @@ async function persistir(sessao: Sessao | null): Promise<void> {
         id: e.id,
         nomeFantasia: e.nomeFantasia,
         situacao: e.situacao,
+        corPrimaria: e.corPrimaria, corSecundaria: e.corSecundaria,
       })),
     };
 

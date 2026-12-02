@@ -14,11 +14,11 @@ import { useAvisos, type TipoDeAviso } from "../stores/avisos";
  * engolir toques destinados à tela por baixo.
  */
 
-const PALETA: Record<TipoDeAviso, { fundo: string; texto: string; icone: React.ComponentProps<typeof Ionicons>["name"] }> = {
+const paletaAtual = (): Record<TipoDeAviso, { fundo: string; texto: string; icone: React.ComponentProps<typeof Ionicons>["name"] }> => ({
   sucesso: { fundo: colors.success, texto: colors.successForeground, icone: "checkmark-circle" },
   erro: { fundo: colors.danger, texto: colors.dangerForeground, icone: "alert-circle" },
-  informacao: { fundo: colors.heading, texto: "#FFFFFF", icone: "information-circle" },
-};
+  informacao: { fundo: colors.heading, texto: colors.successForeground, icone: "information-circle" },
+});
 
 export function Avisos() {
   const fila = useAvisos((estado) => estado.fila);
@@ -29,7 +29,7 @@ export function Avisos() {
   return (
     <View style={estilos.container} pointerEvents="box-none">
       {fila.map((aviso) => {
-        const paleta = PALETA[aviso.tipo];
+        const paleta = paletaAtual()[aviso.tipo];
         return (
           <Pressable
             key={aviso.id}

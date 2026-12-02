@@ -31,12 +31,12 @@ interface BotaoProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const PALETA: Record<VarianteBotao, { fundo: string; texto: string; borda: string }> = {
+const paleta = (): Record<VarianteBotao, { fundo: string; texto: string; borda: string }> => ({
   primario: { fundo: colors.primary, texto: colors.primaryForeground, borda: colors.primary },
   secundario: { fundo: colors.surface, texto: colors.heading, borda: colors.border },
   sutil: { fundo: "transparent", texto: colors.secondaryForeground, borda: "transparent" },
   perigo: { fundo: colors.dangerSubtle, texto: colors.danger, borda: colors.dangerSubtle },
-};
+});
 
 export function Botao({
   titulo,
@@ -49,7 +49,7 @@ export function Botao({
   compacto = false,
   style,
 }: BotaoProps) {
-  const cor = PALETA[variante];
+  const cor = paleta()[variante];
   const inerte = desabilitado || carregando;
 
   return (
